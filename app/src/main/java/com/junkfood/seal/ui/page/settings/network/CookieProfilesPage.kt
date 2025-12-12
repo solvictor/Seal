@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.settings.network
 
 import android.content.res.Configuration
+import android.util.Patterns
 import android.webkit.CookieManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -328,6 +329,10 @@ fun CookieGeneratorDialog(
     val state by cookiesViewModel.stateFlow.collectAsStateWithLifecycle()
     val profile = state.editingCookieProfile
     val url = profile.url
+    val isUrlValid = remember(url) {
+        url.isNotBlank() && Patterns.WEB_URL.matcher(url).matches()
+    }
+    var isError by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { CookieManager.getInstance().flush() } }
     AlertDialog(
@@ -340,10 +345,23 @@ fun CookieGeneratorDialog(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     value = url,
                     label = { Text("URL") },
-                    onValueChange = { cookiesViewModel.updateUrl(it) },
+                    isError = isError,
+                    supportingText = {
+                        if (isError) {
+                            Text(
+                                "Please enter a valid URL (e.g. google.com)",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    },
+                    onValueChange = {
+                        cookiesViewModel.updateUrl(it)
+                        isError = false
+                    },
                     trailingIcon = {
                         PasteFromClipBoardButton {
                             cookiesViewModel.updateUrl(matchUrlFromClipboard(it))
+                            isError = false
                         }
                     },
                     maxLines = 1,
@@ -351,7 +369,13 @@ fun CookieGeneratorDialog(
                 )
 
                 TextButtonWithIcon(
-                    onClick = { navigateToCookieGeneratorPage() },
+                    onClick = {
+                        if (isUrlValid) {
+                            navigateToCookieGeneratorPage()
+                        } else {
+                            isError = true
+                        }
+                    },
                     icon = Icons.Outlined.GeneratingTokens,
                     text = stringResource(id = R.string.generate_new_cookies),
                 )
@@ -359,7 +383,7 @@ fun CookieGeneratorDialog(
         },
         dismissButton = { DismissButton { onDismissRequest() } },
         confirmButton = {
-            ConfirmButton(enabled = url.isNotEmpty()) {
+            ConfirmButton(enabled = isUrlValid) {
                 cookiesViewModel.updateCookieProfile()
                 onDismissRequest()
             }
