@@ -142,6 +142,7 @@ object DownloadUtil {
         playlistIndex: Int? = null,
         taskKey: String? = null,
         preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
+        formatSelector: String? = null,
     ): Result<VideoInfo> {
         with(preferences) {
             val request =
@@ -150,10 +151,11 @@ object DownloadUtil {
                     if (restrictFilenames) {
                         addOption("--restrict-filenames")
                     }
-                    if (extractAudio) {
+                    if (extractAudio && formatSelector == null) {
                         addOption("-x")
                     }
                     applyFormatSorter(this@with, toFormatSorter())
+                    formatSelector?.let { addOption("-f", it) }
                     if (cookies) {
                         enableCookies(userAgentString)
                     }
@@ -185,6 +187,23 @@ object DownloadUtil {
             return getVideoInfo(request, taskKey)
         }
     }
+
+    @CheckResult
+    fun extractVideoUrlFromUrl(
+        url: String,
+        taskKey: String? = null,
+        preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
+    ): Result<String> =
+        fetchVideoInfoFromUrl(
+                url = url,
+                taskKey = taskKey,
+                preferences = preferences,
+                formatSelector = "best[ext=mp4]/best",
+            )
+            .mapCatching {
+                it.directVideoUrl()
+                    ?: throw IllegalStateException(context.getString(R.string.video_url_unavailable))
+            }
 
     @Serializable
     data class DownloadPreferences(

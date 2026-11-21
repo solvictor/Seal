@@ -103,6 +103,11 @@
     <string name="channel_name">Download</string>
     <string name="channel_description">Notify of downloaded files and progress</string>
     <string name="video_url">Video link</string>
+    <string name="extract_video_url">Extract video URL</string>
+    <string name="direct_video_url">Direct video URL</string>
+    <string name="video_url_copied">Video URL copied to clipboard</string>
+    <string name="video_url_extraction_failed">Could not extract video URL</string>
+    <string name="video_url_unavailable">No direct video URL was returned</string>
     <string name="download_finish_notification">Download finished. Tap to open.</string>
     <string name="execute_command_notification">Running custom commands…</string>
     <string name="battery_settings_desc">"Please set battery usage of this app to \"Unrestricted\" in the system settings to download in the background."

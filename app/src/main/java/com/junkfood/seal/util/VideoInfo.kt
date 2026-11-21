@@ -50,6 +50,7 @@ data class VideoInfo(
     @SerialName("release_date") val releaseDate: String? = null,
     val format: String? = null,
     @SerialName("format_id") val formatId: String? = null,
+    val url: String? = null,
     val ext: String = "",
     val protocol: String? = null,
     @SerialName("format_note") val formatNote: String? = null,
@@ -72,6 +73,34 @@ data class VideoInfo(
     val filename: String? = null,
     @SerialName("_type") val type: String? = null,
 ) : YoutubeDLInfo
+
+internal fun VideoInfo.directVideoUrl(): String? {
+    url?.takeIf(String::isNotBlank)?.let { return it }
+
+    val availableFormats =
+        buildList {
+            requestedFormats?.let(::addAll)
+            requestedDownloads.orEmpty().forEach {
+                addAll(it.requestedFormats.orEmpty())
+                add(it.toFormat())
+            }
+            formats?.let(::addAll)
+        }.filter { !it.url.isNullOrBlank() }
+
+    val videoFormats =
+        availableFormats.filter {
+            it.vcodec != "none" &&
+                it.ext?.lowercase() !in setOf("aac", "flac", "m4a", "mp3", "ogg", "opus", "wav")
+        }
+
+    return videoFormats
+        .maxWithOrNull(
+            compareBy<Format> { it.ext.equals("mp4", ignoreCase = true) }
+                .thenBy { it.height ?: 0.0 }
+                .thenBy { it.vbr ?: it.tbr ?: 0.0 }
+        )
+        ?.url
+}
 
 @Serializable
 data class Format(

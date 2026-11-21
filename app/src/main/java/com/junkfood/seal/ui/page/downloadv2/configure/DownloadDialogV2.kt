@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ModalBottomSheetValue
@@ -78,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -130,6 +132,7 @@ import com.junkfood.seal.util.DownloadType.Playlist
 import com.junkfood.seal.util.DownloadType.Video
 import com.junkfood.seal.util.DownloadType.entries
 import com.junkfood.seal.util.DownloadUtil
+import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.PreferenceStrings
 import com.junkfood.seal.util.PreferenceUtil
@@ -285,6 +288,7 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
             when (this) {
                 is Action.FetchFormats -> url
                 is Action.FetchPlaylist -> url
+                is Action.ExtractVideoUrl -> url
                 else -> {
                     throw IllegalArgumentException()
                 }
@@ -297,7 +301,11 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
             modifier = Modifier.size(40.dp),
         )
         Text(
-            text = stringResource(R.string.fetch_info_error_msg),
+            text =
+                stringResource(
+                    if (state.action is Action.ExtractVideoUrl) R.string.video_url_extraction_failed
+                    else R.string.fetch_info_error_msg
+                ),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -328,6 +336,54 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
                 }
             ) {
                 Text(stringResource(R.string.copy_error_report))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectVideoUrlResultPage(
+    url: String,
+    onActionPost: (Action) -> Unit,
+) {
+    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    LaunchedEffect(url) {
+        clipboardManager.setText(AnnotatedString(url))
+        context.makeToast(R.string.video_url_copied)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.direct_video_url),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        SelectionContainer {
+            Text(
+                text = url,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(vertical = 16.dp)
+                        .heightIn(max = 180.dp)
+                        .verticalScroll(rememberScrollState()),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(
+                onClick = {
+                    clipboardManager.setText(AnnotatedString(url))
+                    context.makeToast(R.string.video_url_copied)
+                }
+            ) {
+                Text(stringResource(R.string.copy_link))
+            }
+            Button(onClick = { onActionPost(Action.HideSheet) }) {
+                Text(stringResource(R.string.close))
             }
         }
     }
@@ -398,6 +454,10 @@ private fun DownloadDialogContent(
 
             is Error -> {
                 ErrorPage(state = state, onActionPost = onActionPost)
+            }
+
+            is DownloadDialogViewModel.SheetState.DirectVideoUrlResult -> {
+                DirectVideoUrlResultPage(url = state.url, onActionPost = onActionPost)
             }
 
             is Loading -> {
@@ -673,6 +733,9 @@ private fun ConfigurePage(
                 onActionPost(
                     Action.RunCommand(url = url, template = template, preferences = preferences)
                 )
+            },
+            onExtractVideoUrl = {
+                onActionPost(Action.ExtractVideoUrl(url = url, preferences = preferences))
             },
         )
     }
@@ -1119,6 +1182,7 @@ private fun ActionButtons(
     onFetchInfo: () -> Unit,
     onDownload: () -> Unit,
     onTaskStart: () -> Unit,
+    onExtractVideoUrl: (() -> Unit)? = null,
 ) {
     val action =
         if (selectedType == Command) {
@@ -1136,6 +1200,16 @@ private fun ActionButtons(
         state = state,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onExtractVideoUrl != null) {
+            item {
+                OutlinedButtonWithIcon(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    onClick = onExtractVideoUrl,
+                    icon = Icons.Outlined.VideoFile,
+                    text = stringResource(R.string.extract_video_url),
+                )
+            }
+        }
         item {
             OutlinedButtonWithIcon(
                 modifier = Modifier.padding(horizontal = 12.dp),

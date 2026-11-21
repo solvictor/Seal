@@ -37,6 +37,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         data class Loading(val taskKey: String, val job: Job) : SheetState
 
         data class Error(val action: Action, val throwable: Throwable) : SheetState
+
+        data class DirectVideoUrlResult(val url: String) : SheetState
     }
 
     sealed interface SheetValue {
@@ -62,6 +64,11 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         data class FetchFormats(
             val url: String,
             val audioOnly: Boolean,
+            val preferences: DownloadUtil.DownloadPreferences,
+        ) : Action
+
+        data class ExtractVideoUrl(
+            val url: String,
             val preferences: DownloadUtil.DownloadPreferences,
         ) : Action
 
@@ -98,6 +105,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 is Action.ProceedWithURLs -> proceedWithUrls(this)
                 is Action.FetchFormats -> fetchFormat(this)
                 is Action.FetchPlaylist -> fetchPlaylist(this)
+                is Action.ExtractVideoUrl -> extractVideoUrl(this)
                 is Action.DownloadWithPreset -> downloadWithPreset(urlList, preferences)
                 is Action.RunCommand -> runCommand(url, template, preferences)
                 Action.HideSheet -> hideDialog()
@@ -172,6 +180,35 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             }
 
         mSheetStateFlow.update { SheetState.Loading(taskKey = "FetchFormat_$url", job = job) }
+    }
+
+    private fun extractVideoUrl(action: Action.ExtractVideoUrl) {
+        val (url, preferences) = action
+        val taskKey = "ExtractVideoUrl_$url"
+        val job =
+            viewModelScope.launch(Dispatchers.IO) {
+                DownloadUtil.extractVideoUrlFromUrl(
+                        url = url,
+                        taskKey = taskKey,
+                        preferences = preferences,
+                    )
+                    .onSuccess { directUrl ->
+                        withContext(Dispatchers.Main) {
+                            mSheetStateFlow.update {
+                                SheetState.DirectVideoUrlResult(directUrl)
+                            }
+                        }
+                    }
+                    .onFailure { throwable ->
+                        if (throwable is YoutubeDL.CanceledException) return@onFailure
+                        withContext(Dispatchers.Main) {
+                            mSheetStateFlow.update {
+                                SheetState.Error(action = action, throwable = throwable)
+                            }
+                        }
+                    }
+            }
+        mSheetStateFlow.update { SheetState.Loading(taskKey = taskKey, job = job) }
     }
 
     private fun downloadWithPreset(
