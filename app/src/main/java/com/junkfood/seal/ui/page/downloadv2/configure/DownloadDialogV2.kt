@@ -382,6 +382,14 @@ private fun DirectVideoUrlResultPage(
             ) {
                 Text(stringResource(R.string.copy_link))
             }
+            FilledTonalButton(
+                onClick = {
+                    clipboardManager.setText(AnnotatedString("[||.||]($url)"))
+                    context.makeToast(R.string.discord_format_copied)
+                }
+            ) {
+                Text(stringResource(R.string.copy_discord_format))
+            }
             Button(onClick = { onActionPost(Action.HideSheet) }) {
                 Text(stringResource(R.string.close))
             }
